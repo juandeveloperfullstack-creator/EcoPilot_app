@@ -2,11 +2,9 @@ package com.example.ecopilot.ui.screens
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.PackageManager
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.graphics.Color
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -27,14 +25,33 @@ import com.example.ecopilot.network.PuntoRecoleccion
 import com.example.ecopilot.network.RetrofitClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import org.json.JSONArray
-import org.json.JSONObject
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
 import kotlin.math.*
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("MissingPermission")
 @Composable
 fun PuntosRecoleccionScreen() {
     val context = LocalContext.current
+
+    // Servidor de mapas OpenStreetMap France (gratuito, público, sin 403, sin marcas de agua y sin API Key)
+    val tileSourceOsmFr = remember {
+        XYTileSource(
+            "OSM-FR",
+            0, 19, 256, ".png",
+            arrayOf(
+                "https://a.tile.openstreetmap.fr/osmfr/",
+                "https://b.tile.openstreetmap.fr/osmfr/",
+                "https://c.tile.openstreetmap.fr/osmfr/"
+            ),
+            "© OpenStreetMap France, © OpenStreetMap"
+        )
+    }
 
     var puntos by remember { mutableStateOf<List<PuntoRecoleccion>>(emptyList()) }
     var cargando by remember { mutableStateOf(true) }
@@ -50,7 +67,6 @@ fun PuntosRecoleccionScreen() {
         LocationServices.getFusedLocationProviderClient(context)
     }
 
-    @SuppressLint("MissingPermission")
     fun obtenerGpsReal() {
         mensajeUbicacion = "Buscando tu ubicación GPS..."
         fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
@@ -110,37 +126,6 @@ fun PuntosRecoleccionScreen() {
                 Pair(punto, distKm)
             }.sortedBy { it.second }
         }
-    }
-
-    val puntosJson = remember(puntosOrdenados) {
-        val array = JSONArray()
-        puntosOrdenados.forEach { (punto, distKm) ->
-            val obj = JSONObject().apply {
-                put("nombre", punto.nombre_lugar)
-                put("direccion", punto.direccion)
-                put("lat", punto.latitud)
-                put("lng", punto.longitud)
-                put("distancia", if (distKm != null) String.format("%.2f km", distKm) else "")
-            }
-            array.put(obj)
-        }
-        array.toString()
-    }
-
-    val uLat = ubicacionUsuario?.first ?: "null"
-    val uLng = ubicacionUsuario?.second ?: "null"
-    val dLat = puntoDestinoRuta?.latitud ?: "null"
-    val dLng = puntoDestinoRuta?.longitud ?: "null"
-    val dNombre = JSONObject.quote(puntoDestinoRuta?.nombre_lugar ?: "")
-
-    val jsCall = remember(puntosJson, uLat, uLng, dLat, dLng, dNombre) {
-        "if (typeof window.actualizarMapa === 'function') { window.actualizarMapa($puntosJson, $uLat, $uLng, $dLat, $dLng, $dNombre); }"
-    }
-
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-
-    LaunchedEffect(jsCall, webViewRef) {
-        webViewRef?.evaluateJavascript(jsCall, null)
     }
 
     LazyColumn(
@@ -210,6 +195,7 @@ fun PuntosRecoleccionScreen() {
             }
         }
 
+        // --- MAPA NATIVO OPENSTREETMAP FRANCE ---
         item {
             Card(
                 modifier = Modifier
@@ -223,32 +209,80 @@ fun PuntosRecoleccionScreen() {
                         .fillMaxSize()
                         .clip(RoundedCornerShape(16.dp)),
                     factory = { ctx ->
-                        WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                            settings.cacheMode = WebSettings.LOAD_DEFAULT
-                            settings.userAgentString = "EcoPilotAndroid/1.0"
-                            webChromeClient = WebChromeClient()
-                            webViewClient = object : WebViewClient() {
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    super.onPageFinished(view, url)
-                                    view?.evaluateJavascript(jsCall, null)
-                                }
-                            }
-                            webViewRef = this
-                            loadDataWithBaseURL(
-                                null,
-                                generarHtmlMapaLeaflet(),
-                                "text/html",
-                                "UTF-8",
-                                null
-                            )
+                        val appCtx = ctx.applicationContext
+                        Configuration.getInstance().load(appCtx, appCtx.getSharedPreferences("osmdroid_pref", Context.MODE_PRIVATE))
+                        Configuration.getInstance().userAgentValue = "Mozilla/5.0 (Android 14; Mobile) EcoPilotApp/1.0"
+
+                        MapView(ctx).apply {
+                            setTileSource(tileSourceOsmFr)
+                            setMultiTouchControls(true)
+                            controller.setZoom(14.0)
+                            controller.setCenter(GeoPoint(2.4448, -76.6147))
                         }
                     },
-                    update = { webView ->
-                        webViewRef = webView
-                        webView.evaluateJavascript(jsCall, null)
+                    update = { mapView ->
+                        mapView.overlays.clear()
+
+                        val geoPoints = mutableListOf<GeoPoint>()
+
+                        // 1. Marcadores de puntos de recolección
+                        puntosOrdenados.forEach { (punto, distKm) ->
+                            val pt = GeoPoint(punto.latitud, punto.longitud)
+                            geoPoints.add(pt)
+                            val marker = Marker(mapView).apply {
+                                position = pt
+                                title = punto.nombre_lugar
+                                snippet = "${punto.direccion}${if (distKm != null) " - A %.2f km".format(distKm) else ""}"
+                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                            }
+                            mapView.overlays.add(marker)
+                        }
+
+                        // 2. Marcador de ubicación del usuario
+                        ubicacionUsuario?.let { (uLat, uLng) ->
+                            val uPt = GeoPoint(uLat, uLng)
+                            geoPoints.add(uPt)
+                            val userMarker = Marker(mapView).apply {
+                                position = uPt
+                                title = "Tu ubicación actual"
+                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                            }
+                            mapView.overlays.add(userMarker)
+                        }
+
+                        // 3. Ruta si hay destino seleccionado
+                        if (ubicacionUsuario != null && puntoDestinoRuta != null) {
+                            val userPt = GeoPoint(ubicacionUsuario!!.first, ubicacionUsuario!!.second)
+                            val destPt = GeoPoint(puntoDestinoRuta!!.latitud, puntoDestinoRuta!!.longitud)
+
+                            val polyline = Polyline().apply {
+                                addPoint(userPt)
+                                addPoint(destPt)
+                                outlinePaint.color = Color.parseColor("#1B5E20")
+                                outlinePaint.strokeWidth = 10f
+                            }
+                            mapView.overlays.add(polyline)
+
+                            try {
+                                val box = BoundingBox.fromGeoPoints(listOf(userPt, destPt))
+                                mapView.zoomToBoundingBox(box, true, 100)
+                            } catch (_: Exception) {
+                                mapView.controller.setCenter(destPt)
+                            }
+                        } else if (puntoDestinoRuta != null) {
+                            val destPt = GeoPoint(puntoDestinoRuta!!.latitud, puntoDestinoRuta!!.longitud)
+                            mapView.controller.setCenter(destPt)
+                            mapView.controller.setZoom(16.0)
+                        } else if (geoPoints.isNotEmpty()) {
+                            try {
+                                val box = BoundingBox.fromGeoPoints(geoPoints)
+                                mapView.zoomToBoundingBox(box, true, 80)
+                            } catch (_: Exception) {
+                                mapView.controller.setCenter(GeoPoint(2.4448, -76.6147))
+                            }
+                        }
+
+                        mapView.invalidate()
                     }
                 )
             }
@@ -407,278 +441,6 @@ fun PuntosRecoleccionScreen() {
             }
         }
     }
-}
-
-private fun generarHtmlMapaLeaflet(): String {
-    return """
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-            <style>
-                html, body, #map, #fallback {
-                    height: 100%;
-                    width: 100%;
-                    margin: 0;
-                    padding: 0;
-                    position: relative;
-                }
-                #map {
-                    background: #e8efe9;
-                }
-                #estado {
-                    position: fixed;
-                    top: 8px;
-                    left: 8px;
-                    z-index: 9999;
-                    background: rgba(20, 30, 22, 0.85);
-                    color: #ffffff;
-                    padding: 4px 8px;
-                    border-radius: 6px;
-                    font-family: sans-serif;
-                    font-size: 11px;
-                }
-                #fallback {
-                    display: none;
-                    background: #eef4ee;
-                }
-                canvas {
-                    width: 100%;
-                    height: 100%;
-                    display: block;
-                }
-            </style>
-        </head>
-        <body>
-            <div id="estado">Cargando mapa...</div>
-            <div id="map"></div>
-            <div id="fallback"><canvas id="planoCanvas"></canvas></div>
-
-            <script>
-                var estadoEl = document.getElementById('estado');
-                var mapDiv = document.getElementById('map');
-                var fallbackDiv = document.getElementById('fallback');
-                var leafletDisponible = (typeof L !== 'undefined');
-                var map = null;
-                var capaMarcadores = null;
-                var capaRuta = null;
-                var ultimoEstado = { puntos: [], uLat: null, uLng: null, dLat: null, dLng: null, dNombre: '' };
-
-                function setEstado(texto) {
-                    if (estadoEl) estadoEl.textContent = texto;
-                }
-
-                function dibujarPlanoLocal(st) {
-                    mapDiv.style.display = 'none';
-                    fallbackDiv.style.display = 'block';
-                    var canvas = document.getElementById('planoCanvas');
-                    if (!canvas) return;
-                    var rect = fallbackDiv.getBoundingClientRect();
-                    canvas.width = Math.max(1, Math.floor(rect.width));
-                    canvas.height = Math.max(1, Math.floor(rect.height));
-                    var ctx = canvas.getContext('2d');
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-                    // Cuadrícula de referencia tipo plano urbano
-                    ctx.strokeStyle = '#d4e0d5';
-                    ctx.lineWidth = 1;
-                    for (var x = 0; x < canvas.width; x += 28) {
-                        ctx.beginPath();
-                        ctx.moveTo(x, 0);
-                        ctx.lineTo(x, canvas.height);
-                        ctx.stroke();
-                    }
-                    for (var y = 0; y < canvas.height; y += 28) {
-                        ctx.beginPath();
-                        ctx.moveTo(0, y);
-                        ctx.lineTo(canvas.width, y);
-                        ctx.stroke();
-                    }
-
-                    var coords = [];
-                    (st.puntos || []).forEach(function(p) {
-                        if (typeof p.lat === 'number' && typeof p.lng === 'number') {
-                            coords.push({ lat: p.lat, lng: p.lng, label: p.nombre, tipo: 'punto', dist: p.distancia });
-                        }
-                    });
-                    if (st.uLat !== null && st.uLng !== null) {
-                        coords.push({ lat: st.uLat, lng: st.uLng, label: 'Tu ubicación', tipo: 'usuario', dist: '' });
-                    }
-                    if (coords.length === 0) {
-                        coords.push({ lat: 2.4448, lng: -76.6147, label: 'Popayán', tipo: 'punto', dist: '' });
-                    }
-
-                    var minLat = coords[0].lat, maxLat = coords[0].lat;
-                    var minLng = coords[0].lng, maxLng = coords[0].lng;
-                    coords.forEach(function(c) {
-                        if (c.lat < minLat) minLat = c.lat;
-                        if (c.lat > maxLat) maxLat = c.lat;
-                        if (c.lng < minLng) minLng = c.lng;
-                        if (c.lng > maxLng) maxLng = c.lng;
-                    });
-
-                    var padX = 48, padY = 48;
-                    var spanLat = Math.max(0.005, maxLat - minLat);
-                    var spanLng = Math.max(0.005, maxLng - minLng);
-
-                    function aPantalla(lat, lng) {
-                        var px = padX + ((lng - minLng) / spanLng) * Math.max(1, canvas.width - padX * 2);
-                        var py = canvas.height - padY - ((lat - minLat) / spanLat) * Math.max(1, canvas.height - padY * 2);
-                        return { x: px, y: py };
-                    }
-
-                    // Trazar ruta si hay usuario y destino seleccionado
-                    if (st.uLat !== null && st.uLng !== null && st.dLat !== null && st.dLng !== null) {
-                        var pOrig = aPantalla(st.uLat, st.uLng);
-                        var pDest = aPantalla(st.dLat, st.dLng);
-                        var pInter = { x: pDest.x, y: pOrig.y };
-
-                        ctx.strokeStyle = '#1b5e20';
-                        ctx.lineWidth = 4;
-                        ctx.beginPath();
-                        ctx.moveTo(pOrig.x, pOrig.y);
-                        ctx.lineTo(pInter.x, pInter.y);
-                        ctx.lineTo(pDest.x, pDest.y);
-                        ctx.stroke();
-                    }
-
-                    // Dibujar puntos y usuario
-                    coords.forEach(function(c) {
-                        var pt = aPantalla(c.lat, c.lng);
-                        ctx.beginPath();
-                        ctx.arc(pt.x, pt.y, c.tipo === 'usuario' ? 8 : 9, 0, Math.PI * 2);
-                        ctx.fillStyle = c.tipo === 'usuario' ? '#1565c0' : '#2e7d32';
-                        ctx.fill();
-                        ctx.lineWidth = 2.5;
-                        ctx.strokeStyle = '#ffffff';
-                        ctx.stroke();
-
-                        ctx.font = 'bold 11px sans-serif';
-                        ctx.fillStyle = '#142117';
-                        var texto = c.label + (c.dist ? ' (' + c.dist + ')' : '');
-                        ctx.fillText(texto, pt.x + 12, pt.y + 4);
-                    });
-
-                    setEstado('Mapa local activo');
-                }
-
-                if (leafletDisponible) {
-                    try {
-                        map = L.map('map').setView([2.4448, -76.6147], 14);
-                        var tileLayer = L.tileLayer('https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-                            maxZoom: 19,
-                            attribution: '&copy; OpenStreetMap &copy; CARTO'
-                        });
-                        var erroresTiles = 0;
-                        tileLayer.on('tileerror', function() {
-                            erroresTiles++;
-                            if (erroresTiles >= 4) {
-                                dibujarPlanoLocal(ultimoEstado);
-                            }
-                        });
-                        tileLayer.addTo(map);
-                        capaMarcadores = L.layerGroup().addTo(map);
-                        capaRuta = L.layerGroup().addTo(map);
-                        setEstado('Mapa listo');
-                    } catch (err) {
-                        dibujarPlanoLocal(ultimoEstado);
-                    }
-                } else {
-                    dibujarPlanoLocal(ultimoEstado);
-                }
-
-                window.actualizarMapa = function(puntos, uLat, uLng, dLat, dLng, dNombre) {
-                    ultimoEstado = {
-                        puntos: puntos || [],
-                        uLat: uLat,
-                        uLng: uLng,
-                        dLat: dLat,
-                        dLng: dLng,
-                        dNombre: dNombre || ''
-                    };
-
-                    if (!map || !capaMarcadores || !capaRuta) {
-                        dibujarPlanoLocal(ultimoEstado);
-                        return;
-                    }
-
-                    map.invalidateSize();
-                    capaMarcadores.clearLayers();
-                    capaRuta.clearLayers();
-                    var bounds = [];
-
-                    (puntos || []).forEach(function(p) {
-                        var textoDist = p.distancia ? '<br><b>Distancia:</b> ' + p.distancia : '';
-                        L.circleMarker([p.lat, p.lng], {
-                            radius: 9,
-                            fillColor: '#2e7d32',
-                            color: '#ffffff',
-                            weight: 2,
-                            fillOpacity: 0.95
-                        }).bindPopup('<b>' + p.nombre + '</b><br>' + p.direccion + textoDist)
-                          .addTo(capaMarcadores);
-                        bounds.push([p.lat, p.lng]);
-                    });
-
-                    if (uLat !== null && uLng !== null) {
-                        L.circleMarker([uLat, uLng], {
-                            radius: 8,
-                            fillColor: '#1565c0',
-                            color: '#ffffff',
-                            weight: 2,
-                            fillOpacity: 0.95
-                        }).bindPopup('<b>Tu ubicación actual</b>')
-                          .addTo(capaMarcadores);
-                        bounds.push([uLat, uLng]);
-                    }
-
-                    if (uLat !== null && uLng !== null && dLat !== null && dLng !== null) {
-                        var urlRuta = 'https://router.project-osrm.org/route/v1/driving/' +
-                            uLng + ',' + uLat + ';' + dLng + ',' + dLat +
-                            '?overview=full&geometries=geojson';
-
-                        fetch(urlRuta)
-                            .then(function(res) { return res.json(); })
-                            .then(function(data) {
-                                if (data.routes && data.routes.length > 0) {
-                                    var coords = data.routes[0].geometry.coordinates.map(function(c) {
-                                        return [c[1], c[0]];
-                                    });
-                                    var linea = L.polyline(coords, {
-                                        color: '#1b5e20',
-                                        weight: 5,
-                                        opacity: 0.9
-                                    }).addTo(capaRuta);
-                                    map.fitBounds(linea.getBounds(), { padding: [35, 35] });
-                                } else {
-                                    var lineaDirecta = L.polyline([[uLat, uLng], [dLat, dLng]], {
-                                        color: '#2e7d32',
-                                        weight: 4,
-                                        dashArray: '8, 8'
-                                    }).addTo(capaRuta);
-                                    map.fitBounds(lineaDirecta.getBounds(), { padding: [35, 35] });
-                                }
-                            })
-                            .catch(function() {
-                                var lineaDirecta = L.polyline([[uLat, uLng], [dLat, dLng]], {
-                                    color: '#2e7d32',
-                                    weight: 4,
-                                    dashArray: '8, 8'
-                                }).addTo(capaRuta);
-                                map.fitBounds(lineaDirecta.getBounds(), { padding: [35, 35] });
-                            });
-                    } else if (dLat !== null && dLng !== null) {
-                        map.setView([dLat, dLng], 16);
-                    } else if (bounds.length > 0) {
-                        map.fitBounds(bounds, { padding: [35, 35] });
-                    }
-                };
-            </script>
-        </body>
-        </html>
-    """.trimIndent()
 }
 
 private fun calcularDistanciaKm(

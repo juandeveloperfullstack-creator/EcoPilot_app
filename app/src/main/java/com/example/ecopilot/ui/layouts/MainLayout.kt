@@ -11,6 +11,7 @@ import com.example.ecopilot.ui.screens.EcoPilotHomeScreen
 import com.example.ecopilot.ui.screens.ManualidadesScreen
 import com.example.ecopilot.ui.screens.NoticiasScreen
 import com.example.ecopilot.ui.screens.PuntosRecoleccionScreen
+import com.example.ecopilot.ui.screens.QuienesSomosScreen
 import com.example.ecopilot.ui.screens.TiendaScreen
 
 enum class SeccionApp(val titulo: String, val emoji: String) {
@@ -19,9 +20,12 @@ enum class SeccionApp(val titulo: String, val emoji: String) {
     TIENDA("Tienda", "🎁"),
     MANUALIDADES("Manualidades", "♻️"),
     NOTICIAS("Noticias", "📰"),
+    // Esta sección se abre desde el menú "Más", sin ocupar un espacio inferior.
+    NOSOTROS("Nosotros", "🌿"),
     MAS("Más", "☰")
 }
 
+/** Mantiene la navegación principal y presenta la sección seleccionada. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainLayout(
@@ -69,7 +73,11 @@ fun MainLayout(
                     icon = { Text("🌿", fontSize = 18.sp) },
                     label = { Text("¿Quiénes somos?") },
                     selected = false,
-                    onClick = { mostrarMenuMas = false }
+                    onClick = {
+                        mostrarMenuMas = false
+                        // Selecciona la pantalla de presentación al cerrar el menú.
+                        seccionSeleccionada = SeccionApp.NOSOTROS
+                    }
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 NavigationDrawerItem(
@@ -106,8 +114,10 @@ fun MainLayout(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 8.dp
             ) {
-                // Noticias se abre desde "Más" para conservar los cinco espacios de navegación actuales.
-                SeccionApp.entries.filter { it != SeccionApp.NOTICIAS }.forEach { seccion ->
+                // Noticias y Quiénes somos se abren desde "Más" para conservar cinco espacios inferiores.
+                SeccionApp.entries
+                    .filter { it != SeccionApp.NOTICIAS && it != SeccionApp.NOSOTROS }
+                    .forEach { seccion ->
                     val seleccionado = seccionSeleccionada == seccion && seccion != SeccionApp.MAS
                     NavigationBarItem(
                         selected = seleccionado,
@@ -160,6 +170,12 @@ fun MainLayout(
                 SeccionApp.TIENDA -> TiendaScreen()
                 SeccionApp.MANUALIDADES -> ManualidadesScreen()
                 SeccionApp.NOTICIAS -> NoticiasScreen()
+                // Los accesos de la pantalla cambian a las secciones existentes de la app.
+                SeccionApp.NOSOTROS -> QuienesSomosScreen(
+                    onNavegarPuntos = { seccionSeleccionada = SeccionApp.PUNTOS },
+                    onNavegarManualidades = { seccionSeleccionada = SeccionApp.MANUALIDADES },
+                    onNavegarNoticias = { seccionSeleccionada = SeccionApp.NOTICIAS }
+                )
                 SeccionApp.MAS -> Unit
             }
         }

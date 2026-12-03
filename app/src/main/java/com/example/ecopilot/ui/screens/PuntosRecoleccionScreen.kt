@@ -21,10 +21,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.example.ecopilot.data.SessionManager
 import com.example.ecopilot.network.PuntoRecoleccion
+import com.example.ecopilot.network.PuntoRequest
 import com.example.ecopilot.network.RetrofitClient
+import com.example.ecopilot.network.Zona
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.BoundingBox
@@ -38,6 +42,8 @@ import kotlin.math.*
 @Composable
 fun PuntosRecoleccionScreen() {
     val context = LocalContext.current
+    val sessionManager = remember { SessionManager(context) }
+    val scope = rememberCoroutineScope()
 
     // Servidor de mapas OpenStreetMap France (gratuito, público, sin 403, sin marcas de agua y sin API Key)
     val tileSourceOsmFr = remember {
@@ -54,8 +60,15 @@ fun PuntosRecoleccionScreen() {
     }
 
     var puntos by remember { mutableStateOf<List<PuntoRecoleccion>>(emptyList()) }
+    var zonas by remember { mutableStateOf<List<Zona>>(emptyList()) }
     var cargando by remember { mutableStateOf(true) }
+    var procesando by remember { mutableStateOf(false) }
     var errorMensaje by remember { mutableStateOf<String?>(null) }
+    var solicitud by remember { mutableIntStateOf(0) }
+    var mostrarFormulario by remember { mutableStateOf(false) }
+    var puntoEnEdicion by remember { mutableStateOf<PuntoRecoleccion?>(null) }
+    var puntoAEliminar by remember { mutableStateOf<PuntoRecoleccion?>(null) }
+    val esAdministrador = sessionManager.obtenerRolId() == 1
 
     var ubicacionUsuario by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var puntoDestinoRuta by remember { mutableStateOf<PuntoRecoleccion?>(null) }
@@ -95,16 +108,34 @@ fun PuntosRecoleccionScreen() {
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(solicitud) {
+        cargando = true
+        errorMensaje = null
+        val token = sessionManager.obtenerToken()
         try {
+            if (token.isNotBlank()) {
+                val usuarioResponse = RetrofitClient.apiService.obtenerUsuarioActual("Bearer $token")
+                if (usuarioResponse.isSuccessful) {
+                    sessionManager.guardarRolId(usuarioResponse.body()?.rol_id)
+                } else {
+                    sessionManager.guardarRolId(null)
+                }
+            }
+
+            if (sessionManager.obtenerRolId() == 1) {
+                val zonasResponse = RetrofitClient.apiService.obtenerZonas()
+                if (zonasResponse.isSuccessful) {
+                    zonas = zonasResponse.body().orEmpty()
+                } else {
+                    errorMensaje = "No se pudieron cargar las zonas (${zonasResponse.code()})."
+                }
+            }
+
             val response = RetrofitClient.apiService.obtenerPuntos()
             if (response.isSuccessful) {
-                val lista = response.body() ?: emptyList()
-                puntos = lista.filter {
-                    it.estado_punto == null || it.estado_punto.equals("activo", ignoreCase = true)
-                }
+                puntos = response.body().orEmpty()
             } else {
-                errorMensaje = "Error al cargar puntos (${response.code()})"
+                errorMensaje = "Error al cargar puntos (${response.code()})."
             }
         } catch (e: Exception) {
             errorMensaje = "Sin conexión con el servidor: ${e.message}"
@@ -113,18 +144,54 @@ fun PuntosRecoleccionScreen() {
         }
     }
 
-    val puntosOrdenados = remember(puntos, ubicacionUsuario) {
+    val puntosVisibles = remember(puntos, esAdministrador) {
+        if (esAdministrador) puntos else puntos.filter {
+            it.estado_punto == null || it.estado_punto.equals("activo", ignoreCase = true)
+        }
+    }
+
+    val puntosOrdenados = remember(puntosVisibles, ubicacionUsuario) {
         val userLoc = ubicacionUsuario
         if (userLoc == null) {
-            puntos.map { Pair(it, null as Double?) }
+            puntosVisibles.map { Pair(it, null as Double?) }
         } else {
-            puntos.map { punto ->
+            puntosVisibles.map { punto ->
                 val distKm = calcularDistanciaKm(
                     userLoc.first, userLoc.second,
                     punto.latitud, punto.longitud
                 )
                 Pair(punto, distKm)
             }.sortedBy { it.second }
+        }
+    }
+
+    fun guardarPunto(request: PuntoRequest) {
+        scope.launch {
+            procesando = true
+            errorMensaje = null
+            try {
+                val token = "Bearer ${sessionManager.obtenerToken()}"
+                val actual = puntoEnEdicion
+                val response = if (actual == null) {
+                    RetrofitClient.apiService.crearPunto(token, request)
+                } else {
+                    RetrofitClient.apiService.actualizarPunto(token, actual.id, request)
+                }
+                if (response.isSuccessful) {
+                    mostrarFormulario = false
+                    puntoEnEdicion = null
+                    solicitud++
+                } else {
+                    errorMensaje = mensajeErrorPuntos(
+                        response.code(),
+                        response.errorBody()?.string()
+                    )
+                }
+            } catch (e: Exception) {
+                errorMensaje = "No se pudo guardar el punto: ${e.message}"
+            } finally {
+                procesando = false
+            }
         }
     }
 
@@ -157,7 +224,7 @@ fun PuntosRecoleccionScreen() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${puntos.size} puntos oficiales",
+                        text = "${puntosVisibles.size} puntos oficiales",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
@@ -192,6 +259,30 @@ fun PuntosRecoleccionScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (esAdministrador) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            enabled = !procesando,
+                            onClick = {
+                                puntoEnEdicion = null
+                                mostrarFormulario = true
+                            }
+                        ) {
+                            Text("Registrar punto")
+                        }
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            enabled = !cargando && !procesando,
+                            onClick = { solicitud++ }
+                        ) {
+                            Text("Actualizar")
+                        }
+                    }
+                }
             }
         }
 
@@ -400,6 +491,13 @@ fun PuntosRecoleccionScreen() {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (esAdministrador) {
+                            Text(
+                                text = "Estado: ${punto.estado_punto ?: "activo"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
 
                         if (!punto.telefono.isNullOrBlank()) {
                             Text(
@@ -436,12 +534,107 @@ fun PuntosRecoleccionScreen() {
                         ) {
                             Text(if (esRutaActiva) "✅ Mostrando ruta en el mapa" else "🧭 Trazar ruta en el mapa")
                         }
+                        if (esAdministrador) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        puntoEnEdicion = punto
+                                        mostrarFormulario = true
+                                    }
+                                ) {
+                                    Text("Editar")
+                                }
+                                OutlinedButton(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { puntoAEliminar = punto }
+                                ) {
+                                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
+    if (mostrarFormulario) {
+        PuntoFormDialog(
+            punto = puntoEnEdicion,
+            zonas = zonas,
+            procesando = procesando,
+            errorServidor = errorMensaje,
+            onDismiss = {
+                if (!procesando) {
+                    mostrarFormulario = false
+                    puntoEnEdicion = null
+                }
+            },
+            onGuardar = ::guardarPunto
+        )
+    }
+
+    puntoAEliminar?.let { punto ->
+        AlertDialog(
+            onDismissRequest = { if (!procesando) puntoAEliminar = null },
+            title = { Text("Eliminar punto") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("¿Deseas eliminar “${punto.nombre_lugar}”? Esta acción no se puede deshacer.")
+                    errorMensaje?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !procesando,
+                    onClick = {
+                        scope.launch {
+                            procesando = true
+                            errorMensaje = null
+                            try {
+                                val response = RetrofitClient.apiService.eliminarPunto(
+                                    "Bearer ${sessionManager.obtenerToken()}",
+                                    punto.id
+                                )
+                                if (response.isSuccessful) {
+                                    if (puntoDestinoRuta?.id == punto.id) puntoDestinoRuta = null
+                                    puntoAEliminar = null
+                                    solicitud++
+                                } else {
+                                    errorMensaje = mensajeErrorPuntos(
+                                        response.code(),
+                                        response.errorBody()?.string()
+                                    )
+                                }
+                            } catch (e: Exception) {
+                                errorMensaje = "No se pudo eliminar el punto: ${e.message}"
+                            } finally {
+                                procesando = false
+                            }
+                        }
+                    }
+                ) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !procesando,
+                    onClick = { puntoAEliminar = null }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 }
+
+// Incluye el detalle de validación que retorna Laravel para facilitar la corrección del formulario.
+private fun mensajeErrorPuntos(codigo: Int, detalle: String?): String =
+    detalle?.takeIf { it.isNotBlank() } ?: "La solicitud falló (HTTP $codigo)."
 
 private fun calcularDistanciaKm(
     lat1: Double, lon1: Double,

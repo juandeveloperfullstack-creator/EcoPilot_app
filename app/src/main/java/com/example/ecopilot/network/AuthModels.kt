@@ -22,5 +22,6 @@ data class User(
     val id: Int,
     val name: String,
     val email: String,
-    val puntos_totales: Int = 0
+    val puntos_totales: Int = 0,
+    val rol_id: Int? = null
 )

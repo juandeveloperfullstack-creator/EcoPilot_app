@@ -8,13 +8,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ecopilot.ui.screens.EcoPilotHomeScreen
+import com.example.ecopilot.ui.screens.ManualidadesScreen
+import com.example.ecopilot.ui.screens.NoticiasScreen
 import com.example.ecopilot.ui.screens.PuntosRecoleccionScreen
+import com.example.ecopilot.ui.screens.TiendaScreen
 
 enum class SeccionApp(val titulo: String, val emoji: String) {
     INICIO("Inicio", "🏠"),
     PUNTOS("Puntos", "📍"),
     TIENDA("Tienda", "🎁"),
     MANUALIDADES("Manualidades", "♻️"),
+    NOTICIAS("Noticias", "📰"),
     MAS("Más", "☰")
 }
 
@@ -56,7 +60,10 @@ fun MainLayout(
                     icon = { Text("📰", fontSize = 18.sp) },
                     label = { Text("Noticias") },
                     selected = false,
-                    onClick = { mostrarMenuMas = false }
+                    onClick = {
+                        mostrarMenuMas = false
+                        seccionSeleccionada = SeccionApp.NOTICIAS
+                    }
                 )
                 NavigationDrawerItem(
                     icon = { Text("🌿", fontSize = 18.sp) },
@@ -99,7 +106,8 @@ fun MainLayout(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 8.dp
             ) {
-                SeccionApp.entries.forEach { seccion ->
+                // Noticias se abre desde "Más" para conservar los cinco espacios de navegación actuales.
+                SeccionApp.entries.filter { it != SeccionApp.NOTICIAS }.forEach { seccion ->
                     val seleccionado = seccionSeleccionada == seccion && seccion != SeccionApp.MAS
                     NavigationBarItem(
                         selected = seleccionado,
@@ -149,8 +157,9 @@ fun MainLayout(
             when (seccionSeleccionada) {
                 SeccionApp.INICIO -> EcoPilotHomeScreen(onCerrarSesion = onCerrarSesion)
                 SeccionApp.PUNTOS -> PuntosRecoleccionScreen()
-                SeccionApp.TIENDA -> PlaceholderModuloScreen("Tienda y Recompensas")
-                SeccionApp.MANUALIDADES -> PlaceholderModuloScreen("Manualidades Ecológicas")
+                SeccionApp.TIENDA -> TiendaScreen()
+                SeccionApp.MANUALIDADES -> ManualidadesScreen()
+                SeccionApp.NOTICIAS -> NoticiasScreen()
                 SeccionApp.MAS -> Unit
             }
         }

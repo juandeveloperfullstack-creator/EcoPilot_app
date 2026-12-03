@@ -111,7 +111,8 @@ fun LoginScreen(
                                 sessionManager.guardarSesion(
                                     token = authData.token,
                                     nombre = authData.user.name,
-                                    puntos = authData.user.puntos_totales
+                                    puntos = authData.user.puntos_totales,
+                                    rolId = authData.user.rol_id
                                 )
                             }
                             onLoginExitoso()

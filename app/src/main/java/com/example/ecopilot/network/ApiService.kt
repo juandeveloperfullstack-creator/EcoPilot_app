@@ -50,6 +50,36 @@ interface ApiService {
         @Header("Authorization") token: String
     ): Response<User>
 
+    /** Recupera los datos y las estadísticas del perfil asociado al token actual. */
+    @GET("v1/my-profile")
+    suspend fun obtenerMiPerfil(
+        @Header("Authorization") token: String
+    ): Response<MiPerfilResponse>
+
+    /** Crea o actualiza el perfil propio, con una foto opcional enviada como multipart. */
+    @Multipart
+    @Headers("Accept: application/json")
+    @POST("v1/my-profile")
+    suspend fun actualizarMiPerfil(
+        @Header("Authorization") token: String,
+        @Part("_method") method: RequestBody,
+        @Part("nombre") nombre: RequestBody,
+        @Part("apellido") apellido: RequestBody,
+        @Part("alias") alias: RequestBody,
+        @Part("telefono") telefono: RequestBody,
+        @Part("ciudad") ciudad: RequestBody,
+        @Part("biografia") biografia: RequestBody,
+        @Part fotoPerfil: MultipartBody.Part?
+    ): Response<MiPerfilResponse>
+
+    /** Elimina la cuenta autenticada después de volver a validar su contraseña. */
+    @Headers("Accept: application/json")
+    @POST("v1/my-profile/delete")
+    suspend fun eliminarMiCuenta(
+        @Header("Authorization") token: String,
+        @Body request: EliminarCuentaRequest
+    ): Response<Unit>
+
     /** Obtiene la lista de puntos de recolección registrados en la ciudad. */
     @GET("v1/puntos")
     suspend fun obtenerPuntos(): Response<List<PuntoRecoleccion>>

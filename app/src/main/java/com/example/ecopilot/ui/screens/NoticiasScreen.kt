@@ -51,7 +51,9 @@ import com.example.ecopilot.network.CategoriaGlobal
 import com.example.ecopilot.network.Noticia
 import com.example.ecopilot.network.NoticiaRequest
 import com.example.ecopilot.network.RetrofitClient
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -114,35 +116,37 @@ fun NoticiasScreen() {
             try {
                 val token = "Bearer ${sessionManager.obtenerToken()}"
                 val actual = noticiaEnEdicion
-                val imagenPart = imagen?.let { crearParteImagen(context, it) }
-                val tipoTexto = MediaType.parse("text/plain")
-                fun parteTexto(valor: String) = RequestBody.create(tipoTexto, valor)
-                val response = if (actual == null) {
-                    RetrofitClient.apiService.crearNoticia(
-                        token,
-                        parteTexto(request.titulo),
-                        parteTexto(request.resumen),
-                        parteTexto(request.contenido),
-                        parteTexto(request.categoria_global_id.toString()),
-                        parteTexto(request.estado_noticia),
-                        parteTexto(request.fuente),
-                        parteTexto(request.url_fuente),
-                        imagenPart
-                    )
-                } else {
-                    RetrofitClient.apiService.actualizarNoticia(
-                        token,
-                        actual.id,
-                        parteTexto("PUT"),
-                        parteTexto(request.titulo),
-                        parteTexto(request.resumen),
-                        parteTexto(request.contenido),
-                        parteTexto(request.categoria_global_id.toString()),
-                        parteTexto(request.estado_noticia),
-                        parteTexto(request.fuente),
-                        parteTexto(request.url_fuente),
-                        imagenPart
-                    )
+                val response = withContext(Dispatchers.IO) {
+                    val imagenPart = imagen?.let { crearParteImagen(context, it) }
+                    val tipoTexto = MediaType.parse("text/plain")
+                    fun parteTexto(valor: String) = RequestBody.create(tipoTexto, valor)
+                    if (actual == null) {
+                        RetrofitClient.apiService.crearNoticia(
+                            token,
+                            parteTexto(request.titulo),
+                            parteTexto(request.resumen),
+                            parteTexto(request.contenido),
+                            parteTexto(request.categoria_global_id.toString()),
+                            parteTexto(request.estado_noticia),
+                            parteTexto(request.fuente),
+                            parteTexto(request.url_fuente),
+                            imagenPart
+                        )
+                    } else {
+                        RetrofitClient.apiService.actualizarNoticia(
+                            token,
+                            actual.id,
+                            parteTexto("PUT"),
+                            parteTexto(request.titulo),
+                            parteTexto(request.resumen),
+                            parteTexto(request.contenido),
+                            parteTexto(request.categoria_global_id.toString()),
+                            parteTexto(request.estado_noticia),
+                            parteTexto(request.fuente),
+                            parteTexto(request.url_fuente),
+                            imagenPart
+                        )
+                    }
                 }
 
                 if (response.isSuccessful) {
@@ -150,7 +154,8 @@ fun NoticiasScreen() {
                     noticiaEnEdicion = null
                     solicitud++
                 } else {
-                    errorMensaje = mensajeErrorApi(response.code(), response.errorBody()?.string())
+                    val errorStr = withContext(Dispatchers.IO) { response.errorBody()?.string() }
+                    errorMensaje = mensajeErrorApi(response.code(), errorStr)
                 }
             } catch (e: Exception) {
                 errorMensaje = "No se pudo guardar la noticia: ${e.message}"

@@ -4,16 +4,22 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -21,6 +27,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -33,7 +40,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -204,29 +213,16 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column {
-                Text(
-                    text = "Mi espacio",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Mi perfil",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Consulta y actualiza la información asociada a tu cuenta.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = "Mi perfil",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         if (cargando) {
@@ -246,39 +242,87 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
         }
 
         perfil?.let { datos ->
+            val nombreCompleto = listOf(nombre.trim(), apellido.trim())
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+                .ifBlank { datos.user.name }
+            val iniciales = nombreCompleto
+                .split(Regex("\\s+"))
+                .take(2)
+                .mapNotNull { it.firstOrNull() }
+                .joinToString("")
+                .uppercase()
+                .ifBlank { "E" }
+
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
                 ) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = "${datos.profile?.nombre ?: datos.user.name} ${datos.profile?.apellido.orEmpty()}".trim(),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(datos.user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            text = datos.profile?.alias?.takeIf { it.isNotBlank() }
-                                ?: "Aún no has completado tu perfil personal.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        datos.profile?.foto_perfil?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                text = "Tienes una foto de perfil registrada.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = iniciales,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = nombreCompleto,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = datos.user.email,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                alias.takeIf { it.isNotBlank() }?.let {
+                                    Text(
+                                        text = "@$it",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            EstadisticaPerfil(
+                                valor = datos.user.puntos_totales.toString(),
+                                etiqueta = "Puntos"
+                            )
+                            EstadisticaPerfil(
+                                valor = datos.stats.recyclingRecords.toString(),
+                                etiqueta = "Reciclajes"
+                            )
+                            EstadisticaPerfil(
+                                valor = datos.stats.claimedRewards.toString(),
+                                etiqueta = "Premios"
                             )
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text("Puntos acumulados: ${datos.user.puntos_totales}")
-                        Text("Registros de reciclaje: ${datos.stats.recyclingRecords}")
-                        Text("Recompensas reclamadas: ${datos.stats.claimedRewards}")
                     }
                 }
             }
@@ -286,6 +330,7 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
@@ -297,27 +342,29 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = if (datos.profile == null) "Completar mi perfil" else "Editar mi perfil",
-                            style = MaterialTheme.typography.titleLarge,
+                            text = if (datos.profile == null) "Completa tus datos" else "Datos personales",
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold
                         )
-                        OutlinedTextField(
-                            value = nombre,
-                            onValueChange = { nombre = it },
-                            label = { Text("Nombre") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !guardando
-                        )
-                        OutlinedTextField(
-                            value = apellido,
-                            onValueChange = { apellido = it },
-                            label = { Text("Apellido") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !guardando
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = nombre,
+                                onValueChange = { nombre = it },
+                                label = { Text("Nombre") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                enabled = !guardando
+                            )
+                            OutlinedTextField(
+                                value = apellido,
+                                onValueChange = { apellido = it },
+                                label = { Text("Apellido") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                enabled = !guardando
+                            )
+                        }
                         OutlinedTextField(
                             value = alias,
                             onValueChange = { alias = it },
@@ -326,27 +373,29 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !guardando
                         )
-                        OutlinedTextField(
-                            value = telefono,
-                            onValueChange = { telefono = it },
-                            label = { Text("Teléfono") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !guardando
-                        )
-                        OutlinedTextField(
-                            value = ciudad,
-                            onValueChange = { ciudad = it },
-                            label = { Text("Ciudad") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !guardando
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = telefono,
+                                onValueChange = { telefono = it },
+                                label = { Text("Teléfono") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                enabled = !guardando
+                            )
+                            OutlinedTextField(
+                                value = ciudad,
+                                onValueChange = { ciudad = it },
+                                label = { Text("Ciudad") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                enabled = !guardando
+                            )
+                        }
                         OutlinedTextField(
                             value = biografia,
                             onValueChange = { biografia = it.take(255) },
-                            label = { Text("Biografía") },
-                            minLines = 3,
+                            label = { Text("Biografía (opcional)") },
+                            minLines = 2,
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !guardando
                         )
@@ -357,16 +406,17 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                         ) {
                             Text(
                                 if (fotoSeleccionada == null) {
-                                    "Seleccionar foto de perfil"
+                                    "Añadir foto"
                                 } else {
-                                    "Cambiar foto seleccionada"
+                                    "Cambiar foto"
                                 }
                             )
                         }
                         fotoSeleccionada?.let {
                             Text(
-                                text = "La foto seleccionada se subirá al guardar.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Foto lista para guardar",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                         error?.let {
@@ -382,14 +432,15 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                         ) {
                             if (guardando) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.height(20.dp),
+                                    modifier = Modifier.size(20.dp),
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Guardar perfil")
+                                Text("Guardar cambios")
                             }
                         }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         TextButton(
                             onClick = { mostrarConfirmacionEliminar = true },
                             enabled = !guardando && !eliminando,
@@ -464,6 +515,26 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                     Text("Cancelar")
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun EstadisticaPerfil(valor: String, etiqueta: String) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = valor,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = etiqueta,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

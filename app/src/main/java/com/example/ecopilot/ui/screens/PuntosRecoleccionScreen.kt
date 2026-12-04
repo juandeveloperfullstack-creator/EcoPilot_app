@@ -28,7 +28,9 @@ import com.example.ecopilot.network.RetrofitClient
 import com.example.ecopilot.network.Zona
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.BoundingBox
@@ -113,29 +115,31 @@ fun PuntosRecoleccionScreen() {
         errorMensaje = null
         val token = sessionManager.obtenerToken()
         try {
-            if (token.isNotBlank()) {
-                val usuarioResponse = RetrofitClient.apiService.obtenerUsuarioActual("Bearer $token")
-                if (usuarioResponse.isSuccessful) {
-                    sessionManager.guardarRolId(usuarioResponse.body()?.rol_id)
-                } else {
-                    sessionManager.guardarRolId(null)
+            withContext(Dispatchers.IO) {
+                if (token.isNotBlank()) {
+                    val usuarioResponse = RetrofitClient.apiService.obtenerUsuarioActual("Bearer $token")
+                    if (usuarioResponse.isSuccessful) {
+                        sessionManager.guardarRolId(usuarioResponse.body()?.rol_id)
+                    } else {
+                        sessionManager.guardarRolId(null)
+                    }
                 }
-            }
 
-            if (sessionManager.obtenerRolId() == 1) {
-                val zonasResponse = RetrofitClient.apiService.obtenerZonas()
-                if (zonasResponse.isSuccessful) {
-                    zonas = zonasResponse.body().orEmpty()
-                } else {
-                    errorMensaje = "No se pudieron cargar las zonas (${zonasResponse.code()})."
+                if (sessionManager.obtenerRolId() == 1) {
+                    val zonasResponse = RetrofitClient.apiService.obtenerZonas()
+                    if (zonasResponse.isSuccessful) {
+                        zonas = zonasResponse.body().orEmpty()
+                    } else {
+                        errorMensaje = "No se pudieron cargar las zonas (${zonasResponse.code()})."
+                    }
                 }
-            }
 
-            val response = RetrofitClient.apiService.obtenerPuntos()
-            if (response.isSuccessful) {
-                puntos = response.body().orEmpty()
-            } else {
-                errorMensaje = "Error al cargar puntos (${response.code()})."
+                val response = RetrofitClient.apiService.obtenerPuntos()
+                if (response.isSuccessful) {
+                    puntos = response.body().orEmpty()
+                } else {
+                    errorMensaje = "Error al cargar puntos (${response.code()})."
+                }
             }
         } catch (e: Exception) {
             errorMensaje = "Sin conexión con el servidor: ${e.message}"
@@ -164,6 +168,9 @@ fun PuntosRecoleccionScreen() {
             }.sortedBy { it.second }
         }
     }
+    val mapRenderKey = remember(puntosOrdenados, ubicacionUsuario, puntoDestinoRuta) {
+        Triple(puntosOrdenados, ubicacionUsuario, puntoDestinoRuta)
+    }
 
     fun guardarPunto(request: PuntoRequest) {
         scope.launch {
@@ -172,19 +179,22 @@ fun PuntosRecoleccionScreen() {
             try {
                 val token = "Bearer ${sessionManager.obtenerToken()}"
                 val actual = puntoEnEdicion
-                val response = if (actual == null) {
-                    RetrofitClient.apiService.crearPunto(token, request)
-                } else {
-                    RetrofitClient.apiService.actualizarPunto(token, actual.id, request)
+                val response = withContext(Dispatchers.IO) {
+                    if (actual == null) {
+                        RetrofitClient.apiService.crearPunto(token, request)
+                    } else {
+                        RetrofitClient.apiService.actualizarPunto(token, actual.id, request)
+                    }
                 }
                 if (response.isSuccessful) {
                     mostrarFormulario = false
                     puntoEnEdicion = null
                     solicitud++
                 } else {
+                    val errorStr = withContext(Dispatchers.IO) { response.errorBody()?.string() }
                     errorMensaje = mensajeErrorPuntos(
                         response.code(),
-                        response.errorBody()?.string()
+                        errorStr
                     )
                 }
             } catch (e: Exception) {
@@ -312,68 +322,72 @@ fun PuntosRecoleccionScreen() {
                         }
                     },
                     update = { mapView ->
-                        mapView.overlays.clear()
+                        // Form and network state also recompose this screen; redraw only when map data changes.
+                        if (mapView.tag != mapRenderKey) {
+                            mapView.tag = mapRenderKey
+                            mapView.overlays.clear()
 
-                        val geoPoints = mutableListOf<GeoPoint>()
+                            val geoPoints = mutableListOf<GeoPoint>()
 
-                        // 1. Marcadores de puntos de recolección
-                        puntosOrdenados.forEach { (punto, distKm) ->
-                            val pt = GeoPoint(punto.latitud, punto.longitud)
-                            geoPoints.add(pt)
-                            val marker = Marker(mapView).apply {
-                                position = pt
-                                title = punto.nombre_lugar
-                                snippet = "${punto.direccion}${if (distKm != null) " - A %.2f km".format(distKm) else ""}"
-                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                            // 1. Marcadores de puntos de recolección
+                            puntosOrdenados.forEach { (punto, distKm) ->
+                                val pt = GeoPoint(punto.latitud, punto.longitud)
+                                geoPoints.add(pt)
+                                val marker = Marker(mapView).apply {
+                                    position = pt
+                                    title = punto.nombre_lugar
+                                    snippet = "${punto.direccion}${if (distKm != null) " - A %.2f km".format(distKm) else ""}"
+                                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                                }
+                                mapView.overlays.add(marker)
                             }
-                            mapView.overlays.add(marker)
-                        }
 
-                        // 2. Marcador de ubicación del usuario
-                        ubicacionUsuario?.let { (uLat, uLng) ->
-                            val uPt = GeoPoint(uLat, uLng)
-                            geoPoints.add(uPt)
-                            val userMarker = Marker(mapView).apply {
-                                position = uPt
-                                title = "Tu ubicación actual"
-                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                            // 2. Marcador de ubicación del usuario
+                            ubicacionUsuario?.let { (uLat, uLng) ->
+                                val uPt = GeoPoint(uLat, uLng)
+                                geoPoints.add(uPt)
+                                val userMarker = Marker(mapView).apply {
+                                    position = uPt
+                                    title = "Tu ubicación actual"
+                                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                }
+                                mapView.overlays.add(userMarker)
                             }
-                            mapView.overlays.add(userMarker)
-                        }
 
-                        // 3. Ruta si hay destino seleccionado
-                        if (ubicacionUsuario != null && puntoDestinoRuta != null) {
-                            val userPt = GeoPoint(ubicacionUsuario!!.first, ubicacionUsuario!!.second)
-                            val destPt = GeoPoint(puntoDestinoRuta!!.latitud, puntoDestinoRuta!!.longitud)
+                            // 3. Ruta si hay destino seleccionado
+                            if (ubicacionUsuario != null && puntoDestinoRuta != null) {
+                                val userPt = GeoPoint(ubicacionUsuario!!.first, ubicacionUsuario!!.second)
+                                val destPt = GeoPoint(puntoDestinoRuta!!.latitud, puntoDestinoRuta!!.longitud)
 
-                            val polyline = Polyline().apply {
-                                addPoint(userPt)
-                                addPoint(destPt)
-                                outlinePaint.color = Color.parseColor("#1B5E20")
-                                outlinePaint.strokeWidth = 10f
-                            }
-                            mapView.overlays.add(polyline)
+                                val polyline = Polyline().apply {
+                                    addPoint(userPt)
+                                    addPoint(destPt)
+                                    outlinePaint.color = Color.parseColor("#1B5E20")
+                                    outlinePaint.strokeWidth = 10f
+                                }
+                                mapView.overlays.add(polyline)
 
-                            try {
-                                val box = BoundingBox.fromGeoPoints(listOf(userPt, destPt))
-                                mapView.zoomToBoundingBox(box, true, 100)
-                            } catch (_: Exception) {
+                                try {
+                                    val box = BoundingBox.fromGeoPoints(listOf(userPt, destPt))
+                                    mapView.post { mapView.zoomToBoundingBox(box, false, 100) }
+                                } catch (_: Exception) {
+                                    mapView.controller.setCenter(destPt)
+                                }
+                            } else if (puntoDestinoRuta != null) {
+                                val destPt = GeoPoint(puntoDestinoRuta!!.latitud, puntoDestinoRuta!!.longitud)
                                 mapView.controller.setCenter(destPt)
+                                mapView.controller.setZoom(16.0)
+                            } else if (geoPoints.isNotEmpty()) {
+                                try {
+                                    val box = BoundingBox.fromGeoPoints(geoPoints)
+                                    mapView.post { mapView.zoomToBoundingBox(box, false, 80) }
+                                } catch (_: Exception) {
+                                    mapView.controller.setCenter(GeoPoint(2.4448, -76.6147))
+                                }
                             }
-                        } else if (puntoDestinoRuta != null) {
-                            val destPt = GeoPoint(puntoDestinoRuta!!.latitud, puntoDestinoRuta!!.longitud)
-                            mapView.controller.setCenter(destPt)
-                            mapView.controller.setZoom(16.0)
-                        } else if (geoPoints.isNotEmpty()) {
-                            try {
-                                val box = BoundingBox.fromGeoPoints(geoPoints)
-                                mapView.zoomToBoundingBox(box, true, 80)
-                            } catch (_: Exception) {
-                                mapView.controller.setCenter(GeoPoint(2.4448, -76.6147))
-                            }
-                        }
 
-                        mapView.invalidate()
+                            mapView.invalidate()
+                        }
                     }
                 )
             }
@@ -595,18 +609,21 @@ fun PuntosRecoleccionScreen() {
                             procesando = true
                             errorMensaje = null
                             try {
-                                val response = RetrofitClient.apiService.eliminarPunto(
-                                    "Bearer ${sessionManager.obtenerToken()}",
-                                    punto.id
-                                )
+                                val response = withContext(Dispatchers.IO) {
+                                    RetrofitClient.apiService.eliminarPunto(
+                                        "Bearer ${sessionManager.obtenerToken()}",
+                                        punto.id
+                                    )
+                                }
                                 if (response.isSuccessful) {
                                     if (puntoDestinoRuta?.id == punto.id) puntoDestinoRuta = null
                                     puntoAEliminar = null
                                     solicitud++
                                 } else {
+                                    val errorStr = withContext(Dispatchers.IO) { response.errorBody()?.string() }
                                     errorMensaje = mensajeErrorPuntos(
                                         response.code(),
-                                        response.errorBody()?.string()
+                                        errorStr
                                     )
                                 }
                             } catch (e: Exception) {

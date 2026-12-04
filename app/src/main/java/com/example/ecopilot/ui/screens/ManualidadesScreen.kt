@@ -52,7 +52,9 @@ import com.example.ecopilot.network.ContenidoEducativo
 import com.example.ecopilot.network.ContenidoEducativoRequest
 import com.example.ecopilot.network.RetrofitClient
 import com.google.gson.JsonParseException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 private const val ADMIN_ROLE_ID = 1
@@ -122,19 +124,22 @@ fun ManualidadesScreen() {
             errorMensaje = null
             try {
                 val actual = contenidoEnEdicion
-                val response = if (actual == null) {
-                    RetrofitClient.apiService.crearContenidoEducativo(request)
-                } else {
-                    RetrofitClient.apiService.actualizarContenidoEducativo(actual.id, request)
+                val response = withContext(Dispatchers.IO) {
+                    if (actual == null) {
+                        RetrofitClient.apiService.crearContenidoEducativo(request)
+                    } else {
+                        RetrofitClient.apiService.actualizarContenidoEducativo(actual.id, request)
+                    }
                 }
                 if (response.isSuccessful) {
                     mostrarFormulario = false
                     contenidoEnEdicion = null
                     solicitud++
                 } else {
+                    val errorStr = withContext(Dispatchers.IO) { response.errorBody()?.string() }
                     errorMensaje = mensajeErrorContenido(
                         response.code(),
-                        response.errorBody()?.string()
+                        errorStr
                     )
                 }
             } catch (e: IOException) {

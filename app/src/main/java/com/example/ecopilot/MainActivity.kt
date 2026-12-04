@@ -11,6 +11,7 @@ import com.example.ecopilot.ui.screens.LoginScreen
 import com.example.ecopilot.ui.screens.RegisterScreen
 import com.example.ecopilot.ui.screens.SplashScreen
 import com.example.ecopilot.ui.theme.EcoPilotTheme
+
 /**
  * **MainActivity**: Actividad principal del flujo de la aplicación EcoPilot.
  *

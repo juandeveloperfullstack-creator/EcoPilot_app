@@ -44,6 +44,23 @@ class SessionManager(context: Context) {
         prefs.edit().putInt("user_role_id", rolId ?: -1).apply()
     }
 
+    fun obtenerBaseUrl(): String {
+        return prefs.getString("custom_base_url", "http://192.168.18.28/") ?: "http://192.168.18.28/"
+    }
+
+    fun guardarBaseUrl(url: String) {
+        var formatted = url.trim()
+        if (formatted.isNotEmpty()) {
+            if (!formatted.startsWith("http://") && !formatted.startsWith("https://")) {
+                formatted = "http://$formatted"
+            }
+            if (!formatted.endsWith("/")) {
+                formatted = "$formatted/"
+            }
+            prefs.edit().putString("custom_base_url", formatted).apply()
+        }
+    }
+
     fun cerrarSesion() {
         prefs.edit().clear().apply()
     }

@@ -1,6 +1,7 @@
 package com.example.ecopilot.ui.layouts
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,12 +15,14 @@ import com.example.ecopilot.ui.screens.NoticiasScreen
 import com.example.ecopilot.ui.screens.PuntosRecoleccionScreen
 import com.example.ecopilot.ui.screens.QuienesSomosScreen
 import com.example.ecopilot.ui.screens.TiendaScreen
+import com.example.ecopilot.ui.theme.EcoBackgroundGradient
+import com.example.ecopilot.ui.theme.EcoSurface
 
 enum class SeccionApp(val titulo: String, val emoji: String) {
     INICIO("Inicio", "🏠"),
     PUNTOS("Puntos", "📍"),
     TIENDA("Tienda", "🎁"),
-    MANUALIDADES("Manualidades", "♻️"),
+    MANUALIDADES("Ideas", "♻️"),
     NOTICIAS("Noticias", "📰"),
     PERFIL("Mi perfil", "👤"),
     // Esta sección se abre desde el menú "Más", sin ocupar un espacio inferior.
@@ -113,10 +116,13 @@ fun MainLayout(
     }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(EcoBackgroundGradient),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
             NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = EcoSurface,
                 tonalElevation = 8.dp
             ) {
                 // Las vistas secundarias se abren desde "Más" para conservar cinco espacios inferiores.
@@ -127,36 +133,43 @@ fun MainLayout(
                             it != SeccionApp.NOSOTROS
                     }
                     .forEach { seccion ->
-                    val seleccionado = seccionSeleccionada == seccion && seccion != SeccionApp.MAS
-                    NavigationBarItem(
-                        selected = seleccionado,
-                        onClick = {
-                            if (seccion == SeccionApp.MAS) {
-                                mostrarMenuMas = true
-                            } else {
-                                seccionSeleccionada = seccion
-                            }
-                        },
-                        icon = {
-                            Text(
-                                text = seccion.emoji,
-                                fontSize = 18.sp
+                        val seccionSecundaria = seccionSeleccionada == SeccionApp.NOTICIAS ||
+                            seccionSeleccionada == SeccionApp.PERFIL ||
+                            seccionSeleccionada == SeccionApp.NOSOTROS
+                        val seleccionado = if (seccion == SeccionApp.MAS) {
+                            seccionSecundaria
+                        } else {
+                            seccionSeleccionada == seccion
+                        }
+                        NavigationBarItem(
+                            selected = seleccionado,
+                            onClick = {
+                                if (seccion == SeccionApp.MAS) {
+                                    mostrarMenuMas = true
+                                } else {
+                                    seccionSeleccionada = seccion
+                                }
+                            },
+                            icon = {
+                                Text(
+                                    text = seccion.emoji,
+                                    fontSize = 18.sp
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = seccion.titulo,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
                             )
-                        },
-                        label = {
-                            Text(
-                                text = seccion.titulo,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary
                         )
-                    )
-                }
+                    }
             }
         },
         floatingActionButton = {
@@ -174,7 +187,13 @@ fun MainLayout(
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
             when (seccionSeleccionada) {
-                SeccionApp.INICIO -> EcoPilotHomeScreen(onCerrarSesion = onCerrarSesion)
+                SeccionApp.INICIO -> EcoPilotHomeScreen(
+                    onCerrarSesion = onCerrarSesion,
+                    onNavegarPuntos = { seccionSeleccionada = SeccionApp.PUNTOS },
+                    onNavegarTienda = { seccionSeleccionada = SeccionApp.TIENDA },
+                    onNavegarManualidades = { seccionSeleccionada = SeccionApp.MANUALIDADES },
+                    onNavegarNoticias = { seccionSeleccionada = SeccionApp.NOTICIAS }
+                )
                 SeccionApp.PUNTOS -> PuntosRecoleccionScreen()
                 SeccionApp.TIENDA -> TiendaScreen()
                 SeccionApp.MANUALIDADES -> ManualidadesScreen()

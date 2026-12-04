@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ecopilot.ui.components.EcoPageHeader
 import com.example.ecopilot.data.SessionManager
 import com.example.ecopilot.network.CategoriaGlobal
 import com.example.ecopilot.network.Noticia
@@ -173,27 +174,19 @@ fun NoticiasScreen() {
         contentPadding = PaddingValues(vertical = 16.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            EcoPageHeader(
+                eyebrow = "ACTUALIDAD",
+                title = "Noticias EcoPilot",
+                description = "Novedades, iniciativas y actividades para mantenerte al día con el ambiente."
+            )
+            OutlinedButton(
+                onClick = { solicitud++ },
+                enabled = !cargando && !procesando,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Noticias EcoPilot",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Novedades y actividades ambientales registradas.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = { solicitud++ }, enabled = !cargando && !procesando) {
-                    Text("Actualizar")
-                }
+                Text(if (cargando) "Actualizando…" else "Actualizar noticias")
             }
             if (esAdministrador) {
                 Button(
@@ -330,7 +323,7 @@ private fun TarjetaNoticia(
             .clickable { expandida = !expandida },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
         Column(
@@ -562,7 +555,7 @@ internal fun MensajeCatalogo(mensaje: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
         Text(

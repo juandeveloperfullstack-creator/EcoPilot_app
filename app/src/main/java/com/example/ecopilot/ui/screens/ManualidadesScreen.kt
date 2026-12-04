@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ecopilot.ui.components.EcoPageHeader
 import com.example.ecopilot.data.SessionManager
 import com.example.ecopilot.network.CategoriaGlobal
 import com.example.ecopilot.network.ContenidoEducativo
@@ -160,27 +161,19 @@ fun ManualidadesScreen() {
         contentPadding = PaddingValues(vertical = 16.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            EcoPageHeader(
+                eyebrow = "APRENDE Y RECICLA",
+                title = "Manualidades y recursos",
+                description = "Tutoriales, lecturas e infografías para darles una nueva vida a los materiales."
+            )
+            OutlinedButton(
+                onClick = { solicitud++ },
+                enabled = !cargando && !procesando,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Manualidades y recursos ecológicos",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Tutoriales, lecturas e infografías registrados en EcoPilot.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = { solicitud++ }, enabled = !cargando && !procesando) {
-                    Text("Actualizar")
-                }
+                Text(if (cargando) "Actualizando…" else "Actualizar recursos")
             }
             if (esAdministrador) {
                 Button(
@@ -312,7 +305,7 @@ private fun TarjetaContenidoEducativo(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
         Column(

@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.EcoPilot" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- El tema nativo acompaña el modo oscuro de Compose y evita una ActionBar duplicada. -->
+    <style name="Theme.EcoPilot" parent="android:Theme.Material.NoActionBar">
+        <!-- Evita un destello claro antes de que se dibuje la pantalla Compose. -->
+        <item name="android:windowBackground">@color/eco_background</item>
+        <!-- Mantiene las barras del sistema dentro de la paleta oscura de EcoPilot. -->
+        <item name="android:statusBarColor">@color/eco_background</item>
+        <item name="android:navigationBarColor">@color/eco_surface</item>
+        <!-- Usa iconos claros sobre el fondo oscuro de la barra de estado. -->
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

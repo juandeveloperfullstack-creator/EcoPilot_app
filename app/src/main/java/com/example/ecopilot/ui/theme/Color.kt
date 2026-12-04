@@ -1,14 +1,31 @@
 package com.example.ecopilot.ui.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Paleta Bosque EcoPilot
-val EcoEarthBrown = Color(0xFF695641)      // Círculo 1: Acentos y detalles secundarios
-val EcoMossGreen = Color(0xFF7B8C5B)       // Círculo 2: Botones principales e iconos activos
-val EcoForestGreen = Color(0xFF48593A)     // Círculo 3: Tarjetas y contenedores elevados
-val EcoDeepBark = Color(0xFF353228)        // Círculo 4: Fondo principal oscuro
+val EcoGreen = Color(0xFF45B96B)
+val EcoGreenMid = Color(0xFF62AA77)
+val EcoGreenSoft = Color(0xFF72D58F)
+val EcoGreenLight = Color(0xFFA5E9B7)
+val EcoGreenDark = Color(0xFF28583A)
+val EcoBackground = Color(0xFF0C1410)
+val EcoBackgroundMid = Color(0xFF17231B)
+val EcoBackgroundEnd = Color(0xFF203329)
+val EcoSurface = Color(0xFF151D18)
+val EcoPanel = Color(0xFF26382D)
+val EcoPanelDark = Color(0xFF18251D)
+val EcoInput = Color(0xFF101B14)
+val EcoText = Color(0xFFF2F5F1)
+val EcoMuted = Color(0xFFBBC5BD)
+val EcoBorder = Color(0xFF35483A)
+val EcoError = Color(0xFFFFB4AB)
+val EcoErrorContainer = Color(0xFF5C2525)
+val EcoOnErrorContainer = Color(0xFFFFDAD6)
 
-// Tonos complementarios para lectura limpia
-val EcoSurfaceDark = Color(0xFF26241D)     // Un tono más oscuro para barras inferiores
-val EcoTextLight = Color(0xFFF4F3EE)       // Blanco hueso cálido
-val EcoTextMuted = Color(0xFFC2C5BA)       // Gris verdoso suave para subtítulos
+val EcoBackgroundGradient = Brush.verticalGradient(
+    listOf(EcoBackground, EcoBackgroundMid, EcoBackgroundEnd)
+)
+
+val EcoCardGradient = Brush.linearGradient(
+    listOf(EcoPanel, EcoPanelDark)
+)

@@ -5,12 +5,12 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +31,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,14 +44,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.example.ecopilot.data.SessionManager
 import com.example.ecopilot.network.EliminarCuentaRequest
 import com.example.ecopilot.network.MiPerfilResponse
 import com.example.ecopilot.network.RetrofitClient
+import com.example.ecopilot.ui.theme.EcoBackgroundGradient
+import com.example.ecopilot.ui.theme.EcoCardGradient
+import com.example.ecopilot.ui.theme.EcoError
+import com.example.ecopilot.ui.theme.EcoGreen
+import com.example.ecopilot.ui.theme.EcoGreenDark
+import com.example.ecopilot.ui.theme.EcoGreenLight
+import com.example.ecopilot.ui.theme.EcoGreenMid
+import com.example.ecopilot.ui.theme.EcoGreenSoft
+import com.example.ecopilot.ui.theme.EcoInput
+import com.example.ecopilot.ui.theme.EcoMuted
+import com.example.ecopilot.ui.theme.EcoPanelDark
+import com.example.ecopilot.ui.theme.EcoText
 import com.google.gson.JsonParseException
 import kotlinx.coroutines.launch
 import okhttp3.MediaType
@@ -59,6 +75,14 @@ import okhttp3.RequestBody
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+
+private val perfilCardGradient = EcoCardGradient
+private val perfilGreen = EcoGreenMid
+private val perfilGreenDark = EcoGreenDark
+private val perfilText = EcoText
+private val perfilMuted = EcoMuted
+private val perfilBorder = Color(0x33A5C3AC)
+private val perfilAccent = EcoGreenLight
 
 /** Consulta y permite editar el perfil autenticado o eliminar la cuenta con confirmación. */
 @Composable
@@ -212,22 +236,40 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(EcoBackgroundGradient)
             .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text(
-                text = "Mi perfil",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                    text = "MI ESPACIO",
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(perfilGreen.copy(alpha = 0.14f))
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = perfilAccent,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Mi perfil",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = perfilText,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Consulta la información asociada a tu cuenta.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = perfilMuted
+                )
+            }
         }
 
         if (cargando) {
             item {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = perfilGreen)
             }
         }
 
@@ -235,7 +277,7 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
             item {
                 Text(
                     text = mensajeError,
-                    color = MaterialTheme.colorScheme.error,
+                    color = EcoError,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -246,93 +288,129 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                 .filter { it.isNotBlank() }
                 .joinToString(" ")
                 .ifBlank { datos.user.name }
-            val iniciales = nombreCompleto
-                .split(Regex("\\s+"))
-                .take(2)
-                .mapNotNull { it.firstOrNull() }
-                .joinToString("")
-                .uppercase()
-                .ifBlank { "E" }
-
             item {
+                val cardShape = RoundedCornerShape(28.dp)
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(perfilCardGradient)
+                        .border(1.dp, perfilBorder, cardShape),
+                    shape = cardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = Color.Transparent
                     )
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        modifier = Modifier.padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier
+                                .size(88.dp)
+                                .border(1.dp, perfilAccent.copy(alpha = 0.45f), CircleShape)
+                                .padding(6.dp)
+                                .clip(CircleShape)
+                                .background(perfilGreenDark),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Text(
+                                text = "🌎",
+                                style = MaterialTheme.typography.headlineLarge
+                            )
+                        }
+                        Text(
+                            text = "TU PERFIL",
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(perfilGreen.copy(alpha = 0.14f))
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = perfilAccent,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = nombreCompleto,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = perfilText,
+                            fontWeight = FontWeight.Bold
+                        )
+                        alias.takeIf { it.isNotBlank() }?.let {
+                            Text(
+                                text = "@$it",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = perfilAccent
+                            )
+                        }
+                        Text(
+                            text = datos.user.email,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = perfilMuted
+                        )
+                        datos.profile?.let { perfilUsuario ->
+                            val ciudadPerfil = perfilUsuario.ciudad?.takeIf { it.isNotBlank() }
+                            if (ciudadPerfil != null) {
                                 Text(
-                                    text = iniciales,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = nombreCompleto,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = datos.user.email,
+                                    text = "📍  $ciudadPerfil",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = perfilMuted
                                 )
-                                alias.takeIf { it.isNotBlank() }?.let {
-                                    Text(
-                                        text = "@$it",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
                             }
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            EstadisticaPerfil(
-                                valor = datos.user.puntos_totales.toString(),
-                                etiqueta = "Puntos"
-                            )
-                            EstadisticaPerfil(
-                                valor = datos.stats.recyclingRecords.toString(),
-                                etiqueta = "Reciclajes"
-                            )
-                            EstadisticaPerfil(
-                                valor = datos.stats.claimedRewards.toString(),
-                                etiqueta = "Premios"
-                            )
-                        }
+                            val biografiaPerfil = perfilUsuario.biografia?.takeIf { it.isNotBlank() }
+                            if (biografiaPerfil != null) {
+                                Text(
+                                    text = biografiaPerfil,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = perfilMuted
+                                )
+                            }
+                        } ?: Text(
+                            text = "Aún no has completado tu perfil personal.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = perfilMuted
+                        )
                     }
                 }
             }
 
             item {
-                Card(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    EstadisticaPerfil(
+                        modifier = Modifier.weight(1f),
+                        icono = "♻️",
+                        valor = datos.user.puntos_totales.toString(),
+                        etiqueta = "Puntos"
+                    )
+                    EstadisticaPerfil(
+                        modifier = Modifier.weight(1f),
+                        icono = "🌱",
+                        valor = datos.stats.recyclingRecords.toString(),
+                        etiqueta = "Reciclajes"
+                    )
+                    EstadisticaPerfil(
+                        modifier = Modifier.weight(1f),
+                        icono = "🏆",
+                        valor = datos.stats.claimedRewards.toString(),
+                        etiqueta = "Premios"
+                    )
+                }
+            }
+
+            item {
+                val cardShape = RoundedCornerShape(24.dp)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(perfilCardGradient)
+                        .border(1.dp, perfilBorder, cardShape),
+                    shape = cardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = Color.Transparent
                     )
                 ) {
                     Column(
@@ -342,93 +420,115 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = if (datos.profile == null) "Completa tus datos" else "Datos personales",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            text = if (datos.profile == null) "Completa tus datos" else "Editar perfil",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = perfilText,
                             fontWeight = FontWeight.Bold
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = nombre,
-                                onValueChange = { nombre = it },
-                                label = { Text("Nombre") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                enabled = !guardando
-                            )
-                            OutlinedTextField(
-                                value = apellido,
-                                onValueChange = { apellido = it },
-                                label = { Text("Apellido") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                enabled = !guardando
-                            )
-                        }
+                        Text(
+                            text = "Mantén tu información al día para personalizar tu experiencia.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = perfilMuted
+                        )
+                        HorizontalDivider(color = perfilBorder)
+                        OutlinedTextField(
+                            value = nombre,
+                            onValueChange = { nombre = it.take(50) },
+                            label = { Text("Nombre") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !guardando,
+                            colors = coloresCampoPerfil()
+                        )
+                        OutlinedTextField(
+                            value = apellido,
+                            onValueChange = { apellido = it.take(50) },
+                            label = { Text("Apellido") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !guardando,
+                            colors = coloresCampoPerfil()
+                        )
                         OutlinedTextField(
                             value = alias,
-                            onValueChange = { alias = it },
+                            onValueChange = { alias = it.take(50) },
                             label = { Text("Alias") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !guardando
+                            enabled = !guardando,
+                            colors = coloresCampoPerfil()
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = telefono,
-                                onValueChange = { telefono = it },
-                                label = { Text("Teléfono") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                enabled = !guardando
-                            )
-                            OutlinedTextField(
-                                value = ciudad,
-                                onValueChange = { ciudad = it },
-                                label = { Text("Ciudad") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                enabled = !guardando
-                            )
-                        }
+                        OutlinedTextField(
+                            value = telefono,
+                            onValueChange = { telefono = it.take(20) },
+                            label = { Text("Teléfono") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !guardando,
+                            colors = coloresCampoPerfil()
+                        )
+                        OutlinedTextField(
+                            value = ciudad,
+                            onValueChange = { ciudad = it.take(100) },
+                            label = { Text("Ciudad") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !guardando,
+                            colors = coloresCampoPerfil()
+                        )
                         OutlinedTextField(
                             value = biografia,
                             onValueChange = { biografia = it.take(255) },
                             label = { Text("Biografía (opcional)") },
-                            minLines = 2,
+                            minLines = 3,
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !guardando
+                            enabled = !guardando,
+                            colors = coloresCampoPerfil()
                         )
                         OutlinedButton(
                             onClick = { selectorFoto.launch("image/*") },
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !guardando
+                            enabled = !guardando,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = perfilAccent
+                            )
                         ) {
                             Text(
                                 if (fotoSeleccionada == null) {
-                                    "Añadir foto"
+                                    "Añadir foto de perfil"
                                 } else {
-                                    "Cambiar foto"
+                                    "Cambiar foto de perfil"
                                 }
                             )
                         }
                         fotoSeleccionada?.let {
                             Text(
-                                text = "Foto lista para guardar",
-                                color = MaterialTheme.colorScheme.primary,
+                                text = "✓  Foto seleccionada y lista para guardar",
+                                color = perfilAccent,
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
+                        Text(
+                            text = "JPG, PNG o WebP; máximo 5 MB.",
+                            color = perfilMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         error?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error)
+                            Text(it, color = EcoError)
                         }
                         mensaje?.let {
-                            Text(it, color = MaterialTheme.colorScheme.primary)
+                            Text(it, color = perfilAccent)
                         }
                         Button(
                             onClick = { guardarPerfil() },
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !guardando
+                            enabled = !guardando,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EcoGreen,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
                         ) {
                             if (guardando) {
                                 CircularProgressIndicator(
@@ -437,10 +537,10 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Guardar cambios")
+                                Text("Guardar perfil", fontWeight = FontWeight.Bold)
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(color = perfilBorder)
                         TextButton(
                             onClick = { mostrarConfirmacionEliminar = true },
                             enabled = !guardando && !eliminando,
@@ -448,7 +548,7 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                         ) {
                             Text(
                                 text = "Eliminar mi cuenta",
-                                color = MaterialTheme.colorScheme.error
+                                color = EcoError
                             )
                         }
                     }
@@ -467,6 +567,9 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                 }
             },
             title = { Text("Eliminar cuenta") },
+            containerColor = EcoPanelDark,
+            titleContentColor = perfilText,
+            textContentColor = perfilMuted,
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -481,10 +584,11 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                         label = { Text("Confirma tu contraseña") },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        enabled = !eliminando
+                        enabled = !eliminando,
+                        colors = coloresCampoPerfil()
                     )
                     errorEliminacion?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error)
+                        Text(it, color = EcoError)
                     }
                 }
             },
@@ -499,7 +603,7 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("Eliminar definitivamente", color = MaterialTheme.colorScheme.error)
+                        Text("Eliminar definitivamente", color = EcoError)
                     }
                 }
             },
@@ -512,7 +616,7 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                     },
                     enabled = !eliminando
                 ) {
-                    Text("Cancelar")
+                    Text("Cancelar", color = perfilAccent)
                 }
             }
         )
@@ -520,24 +624,57 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
 }
 
 @Composable
-private fun EstadisticaPerfil(valor: String, etiqueta: String) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+private fun EstadisticaPerfil(
+    modifier: Modifier = Modifier,
+    icono: String,
+    valor: String,
+    etiqueta: String
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Card(
+        modifier = modifier
+            .clip(shape)
+            .background(perfilCardGradient)
+            .border(1.dp, perfilBorder, shape),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
-        Text(
-            text = valor,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = etiqueta,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 13.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(text = icono, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = valor,
+                style = MaterialTheme.typography.titleMedium,
+                color = perfilAccent,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = etiqueta,
+                style = MaterialTheme.typography.labelSmall,
+                color = perfilMuted,
+                maxLines = 1
+            )
+        }
     }
 }
+
+@Composable
+private fun coloresCampoPerfil() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = perfilText,
+    unfocusedTextColor = perfilText,
+    focusedContainerColor = EcoInput,
+    unfocusedContainerColor = EcoInput,
+    focusedBorderColor = EcoGreenSoft,
+    unfocusedBorderColor = Color(0x4DA5D6B1),
+    focusedLabelColor = perfilAccent,
+    unfocusedLabelColor = perfilMuted,
+    cursorColor = EcoGreenSoft
+)
 
 // Convierte la imagen seleccionada a un formato multipart que valida el endpoint del perfil.
 private fun crearParteFotoPerfil(context: Context, uri: Uri): MultipartBody.Part {

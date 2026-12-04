@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ecopilot.ui.components.EcoPageHeader
 import com.example.ecopilot.network.RetrofitClient
 import com.example.ecopilot.network.TiendaItem
 
@@ -67,27 +68,18 @@ fun TiendaScreen() {
         contentPadding = PaddingValues(vertical = 16.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            EcoPageHeader(
+                eyebrow = "RECOMPENSAS",
+                title = "Tienda EcoPilot",
+                description = "Explora recompensas y artículos disponibles."
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = { solicitud++ },
+                enabled = !cargando,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Tienda EcoPilot",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Explora recompensas y artículos disponibles.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = { solicitud++ }, enabled = !cargando) {
-                    Text("Actualizar")
-                }
+                Text(if (cargando) "Actualizando…" else "Actualizar catálogo")
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
@@ -122,7 +114,7 @@ private fun TarjetaArticulo(articulo: TiendaItem) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
         Column(

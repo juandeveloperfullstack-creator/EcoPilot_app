@@ -25,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ecopilot.R
+import com.example.ecopilot.ui.components.EcoPageHeader
 
 /**
  * Presenta en móvil el propósito, la misión, la visión y la comunidad de Eco-Pilot.
@@ -65,24 +66,10 @@ fun QuienesSomosScreen(
                         contentDescription = "Logo de EcoPilot",
                         modifier = Modifier.size(180.dp)
                     )
-                    Text(
-                        text = "Conoce Eco-Pilot",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "¿Quiénes somos?",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Somos una plataforma que conecta a las personas con ideas y recursos para cuidar el ambiente desde su comunidad.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    EcoPageHeader(
+                        eyebrow = "CONOCE ECOPILOT",
+                        title = "¿Quiénes somos?",
+                        description = "Somos una plataforma que conecta a las personas con ideas y recursos para cuidar el ambiente desde su comunidad."
                     )
                 }
             }

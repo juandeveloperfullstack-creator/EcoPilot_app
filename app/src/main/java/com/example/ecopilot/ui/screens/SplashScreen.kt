@@ -22,6 +22,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ecopilot.R
+import com.example.ecopilot.ui.theme.EcoBackgroundGradient
 import kotlinx.coroutines.delay
 
 /**
@@ -46,7 +47,7 @@ fun SplashScreen(onTiempoTerminado: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(EcoBackgroundGradient)
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally

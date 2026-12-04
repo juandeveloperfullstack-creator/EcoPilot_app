@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.example.ecopilot.data.SessionManager
+import com.example.ecopilot.ui.components.EcoPageHeader
 import com.example.ecopilot.network.PuntoRecoleccion
 import com.example.ecopilot.network.PuntoRequest
 import com.example.ecopilot.network.RetrofitClient
@@ -213,17 +214,11 @@ fun PuntosRecoleccionScreen() {
         contentPadding = PaddingValues(vertical = 16.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Puntos de Recolección en Popayán",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Encuentra puntos oficiales y visualiza la ruta directamente en el mapa.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                EcoPageHeader(
+                    eyebrow = "CERCA DE TI",
+                    title = "Puntos de recolección",
+                    description = "Encuentra puntos oficiales en Popayán y traza una ruta desde tu ubicación."
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -362,7 +357,7 @@ fun PuntosRecoleccionScreen() {
                                 val polyline = Polyline().apply {
                                     addPoint(userPt)
                                     addPoint(destPt)
-                                    outlinePaint.color = Color.parseColor("#1B5E20")
+                                    outlinePaint.color = Color.parseColor("#45B96B")
                                     outlinePaint.strokeWidth = 10f
                                 }
                                 mapView.overlays.add(polyline)

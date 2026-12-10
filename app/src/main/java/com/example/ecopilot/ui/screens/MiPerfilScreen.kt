@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,8 +69,10 @@ import com.example.ecopilot.ui.theme.EcoMuted
 import com.example.ecopilot.ui.theme.EcoPanelDark
 import com.example.ecopilot.ui.theme.EcoText
 import com.google.gson.JsonParseException
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
-import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import org.json.JSONException
@@ -161,8 +164,7 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
         scope.launch {
             try {
                 val token = sessionManager.obtenerToken()
-                val texto = MediaType.parse("text/plain")
-                    ?: throw IllegalStateException("No se pudo preparar el formulario.")
+                val texto = "text/plain".toMediaType()
                 fun parte(valor: String) = RequestBody.create(texto, valor)
 
                 val foto = fotoSeleccionada?.let { crearParteFotoPerfil(context, it) }
@@ -290,6 +292,9 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                 .ifBlank { datos.user.name }
             item {
                 val cardShape = RoundedCornerShape(28.dp)
+                // Prioriza la foto elegida; el avatar queda vacío si todavía no hay una guardada.
+                val fotoPerfil = fotoSeleccionada ?: datos.profile?.foto_perfil
+                    ?.takeIf { it.isNotBlank() }
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -315,10 +320,14 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                                 .background(perfilGreenDark),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "🌎",
-                                style = MaterialTheme.typography.headlineLarge
-                            )
+                            fotoPerfil?.let { imagen ->
+                                AsyncImage(
+                                    model = imagen,
+                                    contentDescription = "Foto de perfil",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
                         }
                         Text(
                             text = "TU PERFIL",
@@ -689,7 +698,7 @@ private fun crearParteFotoPerfil(context: Context, uri: Uri): MultipartBody.Part
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         ?: throw IllegalArgumentException("No se pudo leer la foto seleccionada.")
     require(bytes.size <= 5 * 1024 * 1024) { "La foto debe pesar 5 MB o menos." }
-    val mediaType = MediaType.parse(mimeType)
+    val mediaType = mimeType.toMediaTypeOrNull()
         ?: throw IllegalArgumentException("El formato de la foto no es válido.")
 
     return MultipartBody.Part.createFormData(

@@ -55,7 +55,8 @@ import com.example.ecopilot.network.RetrofitClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 
@@ -119,7 +120,7 @@ fun NoticiasScreen() {
                 val actual = noticiaEnEdicion
                 val response = withContext(Dispatchers.IO) {
                     val imagenPart = imagen?.let { crearParteImagen(context, it) }
-                    val tipoTexto = MediaType.parse("text/plain")
+                    val tipoTexto = "text/plain".toMediaType()
                     fun parteTexto(valor: String) = RequestBody.create(tipoTexto, valor)
                     if (actual == null) {
                         RetrofitClient.apiService.crearNoticia(
@@ -536,7 +537,7 @@ private fun crearParteImagen(context: Context, uri: Uri): MultipartBody.Part {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         ?: throw IllegalArgumentException("No se pudo leer la imagen seleccionada.")
     require(bytes.size <= 5 * 1024 * 1024) { "La imagen debe pesar 5 MB o menos." }
-    val mediaType = MediaType.parse(mimeType)
+    val mediaType = mimeType.toMediaTypeOrNull()
         ?: throw IllegalArgumentException("El formato de imagen no es válido.")
 
     return MultipartBody.Part.createFormData(

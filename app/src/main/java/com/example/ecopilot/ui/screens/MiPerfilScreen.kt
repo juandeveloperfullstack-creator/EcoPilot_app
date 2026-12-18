@@ -322,7 +322,7 @@ fun MiPerfilScreen(onCuentaEliminada: () -> Unit) {
                         ) {
                             fotoPerfil?.let { imagen ->
                                 AsyncImage(
-                                    model = imagen,
+                                    model = Uri.parse(imagen.toString()),
                                     contentDescription = "Foto de perfil",
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
